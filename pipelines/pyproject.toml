@@ -11,6 +11,8 @@ dependencies = [
     "httpx>=0.28,<1",
     "pydantic-settings>=2.10,<3",
     "Pillow>=12.0,<13",
+    "psycopg[binary]>=3.2,<4",
+    "neo4j>=5.28,<7",
 ]
 
 [project.optional-dependencies]
@@ -19,10 +21,14 @@ dev = ["pytest>=8.4,<9", "ruff>=0.12,<1"]
 [tool.setuptools.packages.find]
 include = ["ingestion*"]
 
+[tool.setuptools.package-data]
+"ingestion.databases" = ["migrations/*.sql", "migrations/*.cypher"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+markers = ["integration: opt-in tests against running PostgreSQL, Neo4j and Qdrant"]
 
 [tool.ruff]
 target-version = "py311"

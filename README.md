@@ -21,7 +21,9 @@ Milestone 3 adds local, conservative canonicalization of that Product Master, im
 
 Milestone 4 adds **controlled synthetic retail operational data linked to real Open Food Facts product records**, with seeded generation, relational validation, and reproducible file checksums.
 
-Databases, embeddings, YOLO, OCR, retrieval, LLM calls, and the full dashboard are **not implemented yet**.
+Milestone 5 loads these prepared datasets into PostgreSQL, Neo4j and Qdrant, with migrations, snapshot guards, cross-store validation and an offline embedding-work manifest.
+
+The offline Gemini Embedding 2 worker fills the vector slots resumably (coverage in `data/reports/embedding_generation.json`), and Milestone 6 exposes a unified multimodal retrieval API that fuses Qdrant vectors, PostgreSQL evidence and Neo4j relationships. YOLO, OCR, LLM answers, and the full dashboard remain later work.
 
 ## Architecture
 
@@ -50,7 +52,7 @@ See [`PROJECT_SPEC.md`](PROJECT_SPEC.md) for responsibilities, data rules, retri
 - npm `10+`
 - Python `3.11+`
 
-Docker is deliberately deferred until persistent infrastructure is introduced. Native development is simpler and fully sufficient for the current health-only services.
+Milestone 5 local database setup requires Docker Desktop with the Linux engine running. The application health services can still run natively.
 
 ## Setup (PowerShell)
 
@@ -429,6 +431,150 @@ Average 30-day sales: **65.87 units**, range **0–291**. High-sales product/sto
 
 All foreign-key-like references pass validation. Case counts can overlap, and percentages may differ slightly from 100% after rounding. No database loading, AI calls, or frontend work is included in this milestone.
 
+## Milestone 5: Database Loading
+
+The project owner's expanded Milestone 5 scope includes **PostgreSQL, Neo4j and Qdrant**. See [`docs/milestone-5.md`](docs/milestone-5.md) for schemas, repeatability rules, Gemini documentation verification and measured import counts.
+
+### Local setup
+
+```powershell
+# Install the two database drivers added to the existing Python pipeline package.
+.\.venv\Scripts\python.exe -m pip install -e ".\pipelines[dev]"
+
+# Start Docker Desktop, then provision isolated project databases.
+docker desktop start
+npm run db:up
+
+# Load all three databases and prepare the embedding manifest.
+npm run db:load
+
+# Verify all rows, relationships, payloads and counts.
+npm run db:validate
+```
+
+`db:up` creates **`.env.database` only when absent**, with generated local credentials, then starts the Compose services in `docker/compose.databases.yaml`. Existing `.env` contents are preserved. `.env.database` is Git-ignored; do not share it or run commands that print its secrets.
+
+Connection precedence: process environment → `.env.database` → `.env` → non-secret defaults. For an external deployment, omit `.env.database` and supply the documented environment variables. DB credentials are never embedded in scripts or source CSVs.
+
+| Service       | Local address           |
+| ------------- | ----------------------- |
+| PostgreSQL    | `127.0.0.1:55432`       |
+| Neo4j Bolt    | `bolt://127.0.0.1:7687` |
+| Neo4j Browser | `http://127.0.0.1:7474` |
+| Qdrant REST   | `http://127.0.0.1:6333` |
+
+All published ports bind to loopback. Data persists in named Docker volumes. PostgreSQL uses host port 55432 because this Windows environment rejected binding 5432; the internal database port remains 5432. Override a local port with `npm.cmd run db:up -- --postgres-port 55433` if needed.
+
+To stop the containers while preserving their volumes:
+
+```powershell
+docker compose --env-file .env.database -f docker/compose.databases.yaml stop
+```
+
+### Configuration and commands
+
+Database variables: `POSTGRES_URL`, `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`, `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION`, and `DB_TIMEOUT_SECONDS`.
+
+Embedding contract: `GEMINI_EMBEDDING_MODEL=gemini-embedding-2`, `EMBEDDING_DIMENSION=1536`. Official Google documentation explicitly supports this model/dimension. No embedding API key is needed for this metadata/preparation phase.
+
+```powershell
+# Optional staged execution: SQL must be loaded first.
+npm.cmd run db:load -- --stage postgresql
+npm.cmd run db:load -- --stage neo4j
+npm.cmd run db:load -- --stage qdrant
+
+# Offline automated tests.
+npm run test:databases
+
+# Actual server parity, repeated loading and rolled-back constraint tests.
+npm run test:databases:live
+
+# Complete normal project check (live tests are opt-in).
+npm run check
+```
+
+Loaders reuse the canonical and synthetic schemas and validators; they **never invoke data generators** or modify Milestones 1–4 outputs. PostgreSQL upserts and Neo4j MERGE run transactionally, with snapshot guards. Qdrant uses insert-only writes for missing points and preserves existing vectors. A changed source fingerprint or vector configuration is rejected rather than silently replacing data; use a separate database/collection or an explicitly designed future migration for a new snapshot.
+
+### Outputs and measured state
+
+- PostgreSQL: 3,000 products, 786 categories, 546 brands, all 10 retail CSV tables, 6,485 product-category links and 3,329 product-brand links.
+- Neo4j: 4,690 business nodes and 20,409 relationships, plus one load metadata node. Promotion edges retain store/placement scope.
+- Qdrant at Milestone 5 completion: 3,000 product payload points, ten verified payload indexes, and named `text`/`image` cosine slots configured at 1536 dimensions. Vector slots were initially empty; the subsequent embedding worker populates them with real provider responses.
+- Qdrant requires UUID/integer storage addresses. Deterministic UUIDv5 addresses are derived from `OFF_<barcode>`; the original `product_id` remains in every payload and is the cross-database join key.
+- New manifest: `data/embeddings/product_embedding_manifest.jsonl`, with 3,000 text and 2,035 valid JPEG/PNG image jobs. Cache keys bind source bytes, modality, model, dimension and preprocessing. Provider execution, quotas, retries and completion caching are future embedding work.
+- New reports: `data/reports/database_loading.json` and `database_validation.json`, containing actual counts, parity results, source checksums and explicit failures. Generated manifests/reports are Git-ignored.
+
+## Gemini Embedding 2: Offline Worker
+
+This continues with the original plan's embedding stage after Neo4j/Qdrant setup was brought forward into Milestone 5. The existing 5,035-job manifest supplies 3,000 text jobs and 2,035 image jobs. No new dependency is required.
+
+```powershell
+# Plan locally without API calls or writes.
+npm.cmd run embed:products -- --plan
+
+# Generate or resume real embeddings. Requires GEMINI_API_KEY and running Qdrant.
+npm run embed:products
+
+# Verify vectors and cache without Gemini calls or vector writes.
+npm.cmd run embed:products -- --validate
+
+# Inspect actual progress and request counts.
+npm.cmd run embed:products -- --inspect-report
+
+# Focused tests and complete project check.
+npm run test:embeddings
+npm run check
+```
+
+Use `--limit 2` for a bounded text/image probe, `--modality text|image` to select work, `--cache-only` to recover/upload existing results without Gemini calls, and `--retry-failed` to retry quarantined failures. Limits count jobs, not products. A partial run is labeled partial scope and does not claim full completion.
+
+The worker validates the prepared source snapshot and Qdrant payloads before submitting work. Gemini batches contain independent requests, at most 32 jobs/six images, with `autoTruncate=false`, configurable throttling, timeouts, and bounded retry handling. Vector counts, dimensions, finite values and nonzero norms are checked. Actual provider usage is recorded when available.
+
+Returned vectors are atomically committed to the local SQLite cache before any Qdrant upload. The worker updates only the intended named vectors, reads them back, and stores per-modality cache-key provenance markers. Completed results are skipped; failed uploads resume from cache; known remote embeddings can restore a lost cache. Unknown/conflicting vectors are never overwritten.
+
+Configuration is documented in `.env.example` and [`docs/milestone-7.md`](docs/milestone-7.md). The API key stays in environment configuration. The local journal is `data/embeddings/embedding_cache.sqlite3`; progress and validation reports are under `data/reports/`. All are Git-ignored. The source CSVs and preparation manifest remain read-only.
+
+## Milestone 5B: Existing-Vector Retrieval Validation
+
+The current verified checkpoint contains **1,148 text + 838 image embeddings**. **3,049 jobs remain**. Gemini reported a 1,000-request/day free-tier quota and an earliest retry time of **8 December 2026, 08:00 UTC / 13:30 IST**. Do not make provider calls before that time.
+
+```powershell
+# Audit all manifest/cache/Qdrant jobs and test retrieval without Gemini calls.
+npm run validate:retrieval
+
+# Focused regression tests.
+npm run test:retrieval
+npm run test:embeddings
+
+# Resume only after the provider retry time; reuse completed embeddings.
+npm run embed:products
+```
+
+The validator uses cached description/image vectors as query examples: same-modality self-search, self-excluded neighbors, and text↔image searches. The default run performs 120 exact-vector queries and validates 600 returned IDs against PostgreSQL, with an independent cosine reference and tie-aware ranking checks. Full source/cache/point checksums and contents remain unchanged.
+
+Measured paired-source diagnostics: text→image same-product Top-1 **14/20**, Top-5 **19/20**; image→text **14/20** and **17/20**. These are partial-corpus diagnostics using already embedded products, not fresh-question or shelf-recognition accuracy. See [`docs/milestone-5b.md`](docs/milestone-5b.md) for complete results and limitations.
+
+Reports: `data/reports/retrieval_validation.json` and `data/reports/embedding_job_coverage.jsonl`. Manifest `pending` fields remain preparation-time values; the coverage report joins actual completion from the cache and Qdrant. Validation succeeds when existing data/search operations are consistent while explicitly reporting `full_manifest_complete=false`.
+
+Worker `0.7.2` enforces saved cooldowns before **any** Gemini request, persists them separately during generation, and uploads recoverable cached results before trying uncached jobs. This avoids repeated generation and premature calls after a restart. Validation never clears the saved generation checkpoint.
+
+## Milestone 6: Multimodal Retrieval
+
+`POST /api/v1/retrieval` on the backend accepts **text, image, image+text, or an exclusive catalog product reference**, then returns ranked candidates with fused evidence from all three stores. See [`docs/milestone-6.md`](docs/milestone-6.md) for the full contract.
+
+```powershell
+# With databases running (npm run db:up) and services started (npm run dev):
+#   POST http://127.0.0.1:4000/api/v1/retrieval
+#   {"reference":{"product_id":"OFF_0011110605870","modality":"text"},"top_k":5}
+#   {"text":"chocolate biscuits","filters":{"store_id":"STORE_001"}}
+#   {"image":{"mime_type":"image/jpeg","data_base64":"..."}}
+```
+
+- The AI service `POST /embeddings/query` resolves query vectors from a durable local cache, reuses byte-identical catalog image embeddings, and only then calls Gemini — always gated by the persisted cooldown (currently until 2026-12-08 08:00 UTC). Fresh text/image queries return `429 EMBEDDING_COOLDOWN` with `Retry-After` while paused; catalog `reference` queries need no provider call.
+- Optional `filters` scope results by store, shelf, stock status and active promotions; unknown scopes fail before any vector work.
+- Each candidate carries canonical product data, per-placement synthetic retail rows (stock/sales/prices/promotions), supplier, verified Neo4j relationships, per-channel cosine evidence, explicit `missing_data`, and `sources` traceability. RRF ranking scores are labeled `uncalibrated_retrieval_support` — never recognition accuracy.
+- Verified live on 7 December 2026: reference retrieval returned `status=ok` with SQL+graph+vector evidence; cooldown, pending-embedding, and invalid-input paths all behaved as specified. `npm run check` passed (250 tests).
+
 ## API Contract
 
 The backend contract is in [`docs/openapi.yaml`](docs/openapi.yaml).
@@ -464,4 +610,4 @@ Model and additional pipeline directories will be added when their milestones be
 
 ## Next Milestone
 
-Milestone 5 (PostgreSQL loading) requires explicit project-owner confirmation. Future consumers must preserve product IDs, synthetic provenance, store-scoped promotion assignments, and canonical image/nutrition review flags.
+Vision inference (YOLO/PaddleOCR), grounded-answer generation and any frontend retrieval UI require explicit project-owner confirmation. Basic Neo4j/Qdrant storage setup from the original later milestone plan was brought forward into the expanded Milestone 5 request; Milestone 6 added the unified retrieval API on top of it.

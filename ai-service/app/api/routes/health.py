@@ -10,7 +10,7 @@ router = APIRouter(tags=["Health"])
 class CapabilityStatus(BaseModel):
     object_detection: Literal["not_implemented"] = "not_implemented"
     ocr: Literal["not_implemented"] = "not_implemented"
-    embeddings: Literal["not_implemented"] = "not_implemented"
+    embeddings: Literal["query_embeddings_implemented"] = "query_embeddings_implemented"
     retrieval: Literal["not_implemented"] = "not_implemented"
 
 

@@ -29,6 +29,7 @@ data/processed/
 data/reports/
 data/.ingestion.lock
 data/synthetic/
+data/embeddings/
 models/weights/
 
 # Editors and operating systems

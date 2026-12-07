@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
+import { AnswerPanel } from "./components/AnswerPanel";
 import { ServiceStatus, type ConnectionState } from "./components/ServiceStatus";
 import { getBackendHealth } from "./services/api";
 
 const pipeline = [
-  { label: "Observe", detail: "Shelf image + query", active: true },
-  { label: "Retrieve", detail: "Vector + graph + SQL", active: false },
-  { label: "Fuse", detail: "Source-aware evidence", active: false },
-  { label: "Explain", detail: "Grounded response", active: false },
+  { label: "Observe", detail: "Shelf image + query", active: false },
+  { label: "Retrieve", detail: "Vector + graph + SQL", active: true },
+  { label: "Fuse", detail: "Source-aware evidence", active: true },
+  { label: "Explain", detail: "Grounded response", active: true },
 ];
 
 const futureCapabilities = [
@@ -129,6 +130,10 @@ function App() {
               </div>
             </section>
           </div>
+        </section>
+
+        <section className="pb-10">
+          <AnswerPanel />
         </section>
 
         <footer className="flex flex-col gap-2 border-t border-white/[0.08] pt-5 text-xs text-white/30 sm:flex-row sm:items-center sm:justify-between">

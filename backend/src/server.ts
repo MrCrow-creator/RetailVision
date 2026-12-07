@@ -8,6 +8,26 @@ const app = createApp({
   aiServiceUrl: env.AI_SERVICE_URL,
   aiHealthTimeoutMs: env.AI_HEALTH_TIMEOUT_MS,
   logger,
+  retrievalConfig: {
+    aiServiceUrl: env.AI_SERVICE_URL,
+    timeoutMs: env.RETRIEVAL_TIMEOUT_MS,
+    postgresUrl: env.POSTGRES_URL,
+    neo4jUri: env.NEO4J_URI,
+    neo4jUser: env.NEO4J_USERNAME,
+    neo4jPassword: env.NEO4J_PASSWORD,
+    neo4jDatabase: env.NEO4J_DATABASE,
+    qdrantUrl: env.QDRANT_URL,
+    qdrantKey: env.QDRANT_API_KEY,
+    collection: env.QDRANT_COLLECTION,
+    model: env.GEMINI_EMBEDDING_MODEL,
+    dimension: env.EMBEDDING_DIMENSION,
+  },
+  groqConfig: {
+    apiKey: env.GROQ_API_KEY,
+    model: env.GROQ_MODEL,
+    baseUrl: env.GROQ_BASE_URL,
+    timeoutMs: env.GROQ_TIMEOUT_MS,
+  },
 });
 
 const server = app.listen(env.BACKEND_PORT, env.BACKEND_HOST, () => {
@@ -37,7 +57,8 @@ function shutdown(signal: NodeJS.Signals): void {
   }, 10_000);
   forceCloseTimer.unref();
 
-  server.close((error) => {
+  server.close(async (error) => {
+    await app.locals.closeRetrieval();
     clearTimeout(forceCloseTimer);
     if (error) {
       logger.error({ err: error }, "Backend shutdown failed");

@@ -22,7 +22,7 @@ def test_health_contract_marks_future_capabilities_not_implemented() -> None:
     assert payload["capabilities"] == {
         "object_detection": "not_implemented",
         "ocr": "not_implemented",
-        "embeddings": "not_implemented",
+        "embeddings": "query_embeddings_implemented",
         "retrieval": "not_implemented",
     }
 

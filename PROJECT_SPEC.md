@@ -243,7 +243,7 @@ No provider client is initialized in Milestone 1.
 2. Open Food Facts ingestion and initial normalized Product Master (expanded Milestone 2 scope)
 3. Product cleaning and normalization
 4. Synthetic retail data
-5. PostgreSQL
+5. PostgreSQL, Neo4j and Qdrant database loading (expanded by project-owner request)
 6. Neo4j
 7. Gemini Embedding 2 integration
 8. Qdrant
@@ -448,3 +448,53 @@ Metadata includes the canonical CSV checksum, seed, configuration, `RETAIL_VERSI
 Files are atomically replaced individually, with manifest/report published last; this is not a multi-file database transaction. Validation detects partial output sets; repeat generation repairs them. The Product Master and prior milestone reports are protected from output-path collisions. All generated retail files are Git-ignored. Existing tests plus focused retail tests run under `npm run check`.
 
 Milestone 5 database loading requires explicit project-owner confirmation.
+
+## 18. Milestone 5 Database Loading Contract
+
+The project owner explicitly expanded Milestone 5 to include all three database stores. [`docs/milestone-5.md`](docs/milestone-5.md) defines the implemented migrations, schema mappings, repeatability safeguards, validation and measured counts. This brings forward basic graph/vector-store provisioning from the original milestone plan without implementing inference or retrieval.
+
+- The existing Python pipeline package owns offline loading. `npm run db:up`, `db:load`, `db:validate` expose the workflow through the established root command surface. The Express API design and application services are unchanged.
+- PostgreSQL schema `retailvision` retains the full canonical Product record, normalizes genuine category/brand relationships, and loads the ten synthetic retail tables. Composite FKs preserve exact placement tuples. JSONB preserves structured canonical fields; prices use decimal numerics. Operational rows are explicitly synthetic. Simulation dates come from the source snapshot metadata.
+- Versioned, checksummed SQL/Cypher migrations establish constraints and indexes. Same-snapshot SQL upserts and graph MERGE operations are repeatable. Different input snapshots are refused instead of truncating/recreating stores or mixing source versions.
+- Neo4j Product/Brand/Category/Supplier/Store/Shelf/Promotion nodes are projected from SQL-verified records. Edges are checked by endpoint, properties and scoped key, including promotion store/placement context. Exact operational numbers remain in PostgreSQL.
+- Qdrant uses one product collection with named `text` and `image` vector slots and explicit model/dimension payload metadata. The verified stable Google model is `gemini-embedding-2`, with configurable supported dimensions 128–3072 (initially 1536), cosine distance. Collection mismatches fail without recreation.
+- Qdrant UUIDv5 addresses are deterministic storage adapters derived from the canonical product ID, not replacement business identities. All payloads retain `OFF_<barcode>` verbatim. Payload-only points have empty vector maps until actual embeddings exist; zero/random vectors are prohibited. Insert-only loading preserves future vectors.
+- Embedding preparation produces checksummed one-input jobs for canonical search text and verified JPEG/PNG images, with deterministic cache keys. The official API documentation specifies 8192 text tokens and at most six images/request; actual embedding workers must enforce these limits. Preparation does not call Gemini or implement a completed embedding worker.
+- Data loaders read source CSVs/manifests and verify checksums without regenerating any completed dataset. Every loaded row/property and graph edge is compared to source/SQL evidence. There is no cross-store distributed transaction; partial failures are reported, and safe same-snapshot retries complete missing work.
+- Docker services bind to localhost and use persistent volumes. Credentials are environment-only; generated development credentials live in ignored `.env.database`. No real keys are stored in tracked templates or logs.
+
+## 19. Offline Gemini Embedding Worker
+
+The next unfinished original-plan stage is Gemini Embedding 2 integration, because basic Neo4j and Qdrant integration was completed in the expanded Milestone 5. The worker lives in `pipelines/ingestion/embeddings/` within the existing offline Python package; details are in [`docs/milestone-7.md`](docs/milestone-7.md).
+
+- Consume and verify the immutable Milestone 5 manifest against the canonical/retail source snapshot. Preserve every product ID, point address, modality and source hash. No dataset regeneration or schema changes are required.
+- Check actual Gemini model access before the first uncached batch. Use the current REST `batchEmbedContents` request format, independent per-job contents, configured output dimension and `autoTruncate=false`. Do not send Embedding 1's task type or aggregate unrelated products into one embedding.
+- Bound requests by job count (default 32), image count (at most six across the batch), serialized bytes, RPM and timeout. Retry only transient failures with bounded backoff and provider Retry-After/RetryInfo support. Long cooldowns defer rather than retry early.
+- Validate output cardinality, dimensions, numeric finiteness and nonzero norm. Cache normalized vectors in a local durable SQLite job journal before upload. The application data sources remain PostgreSQL, Neo4j and Qdrant; SQLite serves only as the local embedding cache/checkpoint.
+- Update Qdrant named vectors in place, preserving the other modality and product payload. Read back values, verify provenance markers, then mark the local job uploaded. Cached and provenance-verified remote results are reused without provider regeneration; partial uploads are recoverable.
+- Fail on conflicting or unattributed remote vectors and corrupted cache data. There is no exactly-once guarantee across the provider-response/local-commit boundary, but durable completed results are never deliberately regenerated.
+- Plan mode performs no network calls/writes. Validation reads cache and Qdrant without provider calls or vector mutations and writes its report. Limited runs explicitly report partial scope; full completion requires all manifest jobs ready.
+- No query endpoint, semantic ranking, YOLO/OCR, hybrid retrieval or LLM explanation is introduced in this stage.
+
+## 20. Milestone 5B: Embedding and Retrieval Validation
+
+Milestone 5B adds a read-only diagnostic CLI in `pipelines/ingestion/retrieval_validation/`. The user authorized retrieval checks using completed vectors while Gemini generation is paused. This is an offline validation surface, not a public query endpoint or grounded-answer implementation.
+
+- Join the immutable 5,035-job manifest to SQLite cache contracts/checksums and Qdrant per-modality provenance. Validate unique cache keys and product/modality identities, vectors, norms, metadata and source IDs. Record one status per job in a separate report; do not rewrite preparation-time statuses.
+- Use only existing completed text/image vectors as query examples. Test self-search, self-excluded semantic/visual neighbors and cross-modal paired-source lookup. Query exact cosine search with model/dimension/snapshot filters and independently verify scores and top-k membership, allowing tied scores.
+- Hydrate and check every result against verified PostgreSQL product rows. Similarity scores are not confidence probabilities or proof of product identity. Metadata overlap and same-product ranks are diagnostics, not claims of held-out retrieval or shelf recognition accuracy.
+- Keep all source datasets, checkpoints, and vector payloads unchanged. Only new coverage/retrieval reports are published. Validate their input hashes and remote point content before declaring consistency checks passed.
+- Enforce persisted provider cooldowns before model metadata or embedding calls. Import the existing reported deadline into a durable cooldown record during generation, without deleting old checkpoints. Recover cached uploads before making requests for uncached jobs.
+- The current coverage is 1,986 completed / 3,049 pending. Full embedding generation is not complete. Resume `npm run embed:products` no earlier than 2026-12-08 08:00 UTC, subject to actual provider quota. Details and measurements are in [`docs/milestone-5b.md`](docs/milestone-5b.md).
+
+## 21. Milestone 6: Multimodal Retrieval Contract
+
+Milestone 6 adds the unified retrieval API at `POST /api/v1/retrieval` on the Express backend, with query embedding served by the AI boundary at `POST /embeddings/query`. Details and measured results are in [`docs/milestone-6.md`](docs/milestone-6.md); the API contract is in [`docs/openapi.yaml`](docs/openapi.yaml).
+
+- One request shape per call: text, image, text+image, or an exclusive catalog `reference` (product ID + modality). Reference queries reuse stored vectors and never call the embedding provider. Text is capped at 4,000 characters; images are base64 JPEG/PNG up to 5 MiB decoded and are re-validated (single frame, MIME agreement, decompression limits) before any provider call.
+- Optional filters scope by `STORE_NNN`/`SHELF_NNN_NN`, stock status and active promotions. Scopes are validated against PostgreSQL before vector work; unknown or mismatched scopes fail explicitly.
+- Query vectors resolve through a durable local query cache, then a byte-identical catalog image cache, then Gemini � always gated by the persisted cooldown and `QUERY_EMBEDDING_ALLOW_PROVIDER`. Cooldown returns 429 with `Retry-After`/`retry_not_before`; provider output is contract-checked (model, dimension, modality coverage, finite nonzero vectors) and never silently repaired.
+- Qdrant search uses the named `text`/`image` cosine slots with exact search, snapshot/model/dimension/has-vector filters and an eligible-product allowlist. Every hit must map its canonical `OFF_<barcode>` ID to the deterministic UUIDv5 point address with matching payload provenance; violations fail closed. Pending embeddings produce no matches and no fabricated vectors.
+- Each query vector searches both target slots (same-modality weight 1.0, cross-modal 0.7). Candidates are ranked by weighted reciprocal-rank fusion (k=60) with deterministic tie-breaking, then hydrated from PostgreSQL (product, per-placement retail rows, supplier) and verified against Neo4j edges recomputed from SQL evidence. Graph unavailability degrades to `partial` with explicit warnings; graph/SQL disagreement fails closed.
+- Responses carry per-candidate `vector_evidence`, `embedding_availability`, `missing_data` and `sources` traceability, plus global embedding coverage. Ranking scores are `uncalibrated_retrieval_support`; similarity is never presented as recognition accuracy, and retail values remain labeled synthetic.
+- Fresh query embedding quality is unvalidated: catalog text uses `title: ... | text: ...` while queries use `task: search result | query: ...`. No held-out relevance benchmark, LLM answer, vision inference or frontend retrieval UI exists yet; further work requires explicit project-owner confirmation.
