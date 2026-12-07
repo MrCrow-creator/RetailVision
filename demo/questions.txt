@@ -1,0 +1,79 @@
+RETAILVISION DEMO QUESTIONS
+==========================
+Open http://127.0.0.1:5173/workspace (or http://localhost:8080 for the Docker stack)
+Tip: space questions ~60s apart (Groq 8k TPM limit). Repeating a question verbatim is instant — embeddings are cached.
+
+--------------------------------------------------------------------
+TEXT-ONLY QUESTIONS
+--------------------------------------------------------------------
+
+Opening (verified working):
+1.  Is Simple Truth Natural Ground Bison in stock, and what does it cost?
+2.  What products contain bison?
+
+Stock & price:
+3.  How much does Natural Bison Sirloin Steak cost?
+4.  Is Orzo in stock, and what does it cost?
+5.  Is Sainsbury's Cauliflower in stock?
+6.  What stores carry Spring Onion?
+7.  Is Magic Stars Chocolates available, and where?
+8.  Compare prices of available bison products
+9.  Compare prices of available chocolate spreads
+
+Product facts:
+10. What are the ingredients of Bovetti chocolate spread?
+11. What are the nutrition facts for Cracked Wheat Sourdough Bread?
+12. What category is Magic Stars Chocolates?
+13. Tell me about Trader Joe's Orzo
+14. What are the ingredients of Natural Ground Bison?
+
+Discovery:
+15. What chocolate products do you have?
+16. What snacks are in stock?
+17. What dairy alternatives are available?
+18. Show me pasta products
+19. What frozen foods are available?
+
+Honest-limitation demos (should return "insufficient evidence"):
+20. What's the weather today?
+21. Who is the CEO of Trader Joe's?
+22. When does the chocolate sale end?
+
+--------------------------------------------------------------------
+IMAGE QUESTIONS (upload from demo/images/ first)
+--------------------------------------------------------------------
+
+Verified self-matches:
+23. orzo.jpg               + "What product is this, and is it in stock?"
+24. bacon.jpg              + "Is this product in stock?"
+25. bison-ground.jpg       + "Is this product in stock, and what does it cost?"
+26. bison-sirloin.jpg      + "What are this product's ingredients and nutrition facts?"
+27. bison-chuck-roast.jpg  + "Compare prices of available products"
+
+More catalog images to try:
+28. tic-tac-mint.jpg       + "What are this product's ingredients?"
+29. lindt-truffles.jpg     + "What are the nutrition facts?"
+30. honey-bbq-wing-sauce.jpg + "Is this in stock, and which stores have it?"
+31. mushroom-blend.jpg     + "Find products similar to this image"
+32. vitamin-d-milk.jpg     + "Find products similar to this image"
+33. ferrero-assorted.jpg   + "What product is this?"
+34. lamb-leg.jpg           + "Is this product in stock?"
+35. light-rye.jpg          + "What are this product's ingredients?"
+36. sweet-india-relish.jpg + "Is this in stock and what does it cost?"
+37. khari-pastry.jpg       + "What are the nutrition facts?"
+38. salted-cashews.jpg     + "Is this product in stock?"
+39. thin-spaghetti.jpg     + "Find products similar to this image"
+40. amp-cherry-blast.jpg   + "Is this in stock?"
+
+Negative tests (demonstrate honest limitations — unverified similarity only):
+41. face-negative.jpg  → returns low-confidence matches labeled "unverified similarity"
+42. shoe-negative.jpg  → same
+
+--------------------------------------------------------------------
+SUGGESTED DEMO FLOW
+--------------------------------------------------------------------
+1. Text stock question (bison)          → grounded answer + sources
+2. Image identification (orzo.jpg)      → self-match + stock claim
+3. Similarity search (mushroom-blend)   → related product candidates
+4. Honest failure ("weather today")     → insufficient_evidence, no hallucination
+5. Done — every claim shows product ID + source chips
