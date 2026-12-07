@@ -11,6 +11,25 @@ Open http://127.0.0.1:5173/workspace — everything below is verified against th
 | `bison-sirloin.jpg`     | Natural Bison Sirloin Steak (`OFF_0011110604309`) | "What are this product's ingredients and nutrition facts?" |
 | `bison-chuck-roast.jpg` | Natural Chuck Roast Bison (`OFF_0011110604286`)   | "Compare prices of available products"                     |
 
+### More catalog images (all embedded, most have live stock data)
+
+| File                       | Product                                  | Product ID          |
+| -------------------------- | ---------------------------------------- | ------------------- |
+| `mushroom-blend.jpg`       | Mushroom Blend — Birds Eye               | `OFF_0014500014818` |
+| `lamb-leg.jpg`             | Half Lamb Leg — Marks & Spencer          | `OFF_0014402513860` |
+| `light-rye.jpg`            | Light Rye — Kroger                       | `OFF_0011110001986` |
+| `sweet-india-relish.jpg`   | Sweet India Relish — Mt. Olive           | `OFF_0009300000352` |
+| `ferrero-assorted.jpg`     | Ferrero Assorted Confections             | `OFF_0009800200443` |
+| `amp-cherry-blast.jpg`     | Amp Cherry Blast energy drink            | `OFF_0012000126352` |
+| `khari-pastry.jpg`         | Whole Wheat Khari Puffed Pastry — Deep   | `OFF_0011433155755` |
+| `honey-bbq-wing-sauce.jpg` | Honey BBQ Wing Sauce — Sweet Baby Ray's  | `OFF_0013409516874` |
+| `vitamin-d-milk.jpg`       | Vitamin D Milk — Kroger                  | `OFF_0011110406019` |
+| `salted-cashews.jpg`       | Salted Cashews — Kroger                  | `OFF_0011110008565` |
+| `tic-tac-mint.jpg`         | Tic Tac Fruit Adventure Mint             | `OFF_0009800006304` |
+| `lindt-truffles.jpg`       | Lindt Assorted Chocolate Truffles        | `OFF_0009542015190` |
+| `bacon.jpg`                | Fully Cooked Traditional Bacon — Kroger  | `OFF_0011110972057` |
+| `thin-spaghetti.jpg`       | Enriched Thin Spaghetti — Kroger         | `OFF_0011110850201` |
+
 ## Negative tests (honest limitations — use if asked about robustness)
 
 | File                | Expected behavior                                                                                                                    |
