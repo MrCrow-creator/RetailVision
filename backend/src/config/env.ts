@@ -39,6 +39,7 @@ const envSchema = z.object({
     .transform((v) => v || "openai/gpt-oss-120b"),
   GROQ_BASE_URL: z.url().default("https://api.groq.com/openai/v1"),
   GROQ_TIMEOUT_MS: z.coerce.number().int().min(100).max(180_000).default(30_000),
+  GROQ_REASONING_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
 });
 
 const result = envSchema.safeParse(process.env);

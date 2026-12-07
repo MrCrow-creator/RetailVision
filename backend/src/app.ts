@@ -84,8 +84,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
       },
       {
         // Groq on_demand tier allows ~8k TPM; keep packets and completions small.
-        context: { maxCandidates: 3, maxSerializedBytes: 20_000 },
-        maxOutputTokens: 2048,
+        context: { maxCandidates: 3, maxSerializedBytes: 14_000 },
+        maxOutputTokens: 3072,
       },
     );
   app.use("/api/v1/answer", createAnswerRouter(answer));

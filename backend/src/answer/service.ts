@@ -20,6 +20,7 @@ Rules:
 - Never infer or guess missing values. Missing stock means unknown, not out of stock. Missing supplier means unavailable, not that no supplier exists.
 - Retail prices, stock and promotions are synthetic snapshot data; say so whenever you discuss them.
 - Ranking scores and cosine similarities are retrieval support signals only — never describe them as confidence probabilities or recognition accuracy.
+- For image or combined queries, describe candidates strictly as similarity matches ranked by vector search; never claim a product is identified, recognized, or verified from the image alone.
 - If the evidence is insufficient to answer, set evidence_sufficient=false and return an empty claims array instead of guessing.
 - Every factual claim must cite the product_id it refers to and the source_ids from that candidate's "sources" list that support it.
 - Do not introduce external knowledge.

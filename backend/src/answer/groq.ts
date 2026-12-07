@@ -6,6 +6,7 @@ export interface GroqConfig {
   model: string;
   baseUrl: string;
   timeoutMs: number;
+  reasoningEffort?: "low" | "medium" | "high";
 }
 
 export const DEFAULT_GROQ_BASE_URL = "https://api.groq.com/openai/v1";
@@ -81,6 +82,9 @@ export class GroqProvider implements LlmProvider {
             messages,
             max_completion_tokens: request.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
             ...(request.jsonMode ? { response_format: { type: "json_object" } } : {}),
+            ...(this.config.reasoningEffort
+              ? { reasoning_effort: this.config.reasoningEffort }
+              : {}),
           }),
           signal: AbortSignal.timeout(this.config.timeoutMs),
         },

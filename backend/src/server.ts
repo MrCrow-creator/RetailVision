@@ -27,6 +27,7 @@ const app = createApp({
     model: env.GROQ_MODEL,
     baseUrl: env.GROQ_BASE_URL,
     timeoutMs: env.GROQ_TIMEOUT_MS,
+    reasoningEffort: env.GROQ_REASONING_EFFORT,
   },
 });
 

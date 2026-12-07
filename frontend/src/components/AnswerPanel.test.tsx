@@ -264,4 +264,97 @@ describe("AnswerPanel", () => {
       fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/answer")),
     ).toHaveLength(0);
   });
+
+  function imageResponse(mode: "image" | "combined") {
+    const base = answerResponse("answered");
+    return { ...base, retrieval: { ...base.retrieval, mode } };
+  }
+
+  it("uploads a PNG and submits an image-only query", async () => {
+    const fetchMock = mockFetchOnce(async (url) =>
+      url.endsWith("/answer") ? jsonResponse(200, imageResponse("image")) : jsonResponse(404, {}),
+    );
+    render(<AnswerPanel />);
+
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const file = new File([pngBytes], "shelf-product.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Product image"), {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByAltText(/shelf-product\.png/)).toBeInTheDocument();
+    expect(screen.getByText(/only query/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /ask/i }));
+
+    expect(await screen.findByText(/image query/)).toBeInTheDocument();
+    expect(screen.getByText(/not product identification/i)).toBeInTheDocument();
+
+    const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/answer"));
+    const init = call![1] as RequestInit | undefined;
+    const sent = JSON.parse(String(init?.body));
+    expect(sent.text).toBeUndefined();
+    expect(sent.image.mime_type).toBe("image/png");
+    expect(sent.image.data_base64.length).toBeGreaterThan(0);
+  });
+
+  it("submits image plus optional text as a combined query", async () => {
+    const fetchMock = mockFetchOnce(async (url) =>
+      url.endsWith("/answer")
+        ? jsonResponse(200, imageResponse("combined"))
+        : jsonResponse(404, {}),
+    );
+    render(<AnswerPanel />);
+
+    const file = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "photo.jpg", {
+      type: "image/jpeg",
+    });
+    fireEvent.change(screen.getByLabelText("Product image"), {
+      target: { files: [file] },
+    });
+    await screen.findByAltText(/photo\.jpg/);
+
+    fireEvent.change(screen.getByLabelText("Retail question"), {
+      target: { value: "is this in stock?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /ask/i }));
+
+    expect(await screen.findByText(/image \+ text/)).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/answer"));
+    const init = call![1] as RequestInit | undefined;
+    const sent = JSON.parse(String(init?.body));
+    expect(sent.text).toBe("is this in stock?");
+    expect(sent.image.mime_type).toBe("image/jpeg");
+  });
+
+  it("rejects unsupported image types without calling the API", async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(404, {}));
+    render(<AnswerPanel />);
+
+    const file = new File([new Uint8Array([0])], "anim.gif", { type: "image/gif" });
+    fireEvent.change(screen.getByLabelText("Product image"), {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByText(/unsupported image type/i)).toBeInTheDocument();
+    expect(screen.getByText("INVALID_IMAGE")).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/answer")),
+    ).toHaveLength(0);
+  });
+
+  it("removes a selected image and disables submit when nothing remains", async () => {
+    mockFetchOnce(async () => jsonResponse(404, {}));
+    render(<AnswerPanel />);
+
+    const file = new File([new Uint8Array([0x89, 0x50])], "p.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Product image"), {
+      target: { files: [file] },
+    });
+    await screen.findByAltText(/p\.png/);
+
+    fireEvent.click(screen.getByRole("button", { name: /remove image/i }));
+    expect(screen.queryByAltText(/p\.png/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /ask/i })).toBeDisabled();
+  });
 });

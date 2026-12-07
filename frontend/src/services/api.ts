@@ -87,8 +87,14 @@ export class ApiError extends Error {
   }
 }
 
+export interface AnswerImageInput {
+  mime_type: "image/jpeg" | "image/png";
+  data_base64: string;
+}
+
 export interface AnswerRequest {
   text?: string;
+  image?: AnswerImageInput;
   top_k?: number;
   min_similarity?: number;
   filters?: {

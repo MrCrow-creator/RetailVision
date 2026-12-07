@@ -9,8 +9,8 @@
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #f8fafc;
-  background: #080b0f;
+  color: #1e293b;
+  background: #f8fafc;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -33,20 +33,20 @@ button {
 
 .grid-overlay {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    linear-gradient(rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
   background-size: 52px 52px;
   mask-image: linear-gradient(to bottom, black, transparent 85%);
 }
 
 .text-gradient {
   color: transparent;
-  background: linear-gradient(100deg, #a5f3fc 0%, #67e8f9 35%, #94a3b8 100%);
+  background: linear-gradient(100deg, #0891b2 0%, #0e7490 45%, #475569 100%);
   background-clip: text;
   -webkit-background-clip: text;
 }
 
 ::selection {
-  color: #ecfeff;
-  background: rgba(8, 145, 178, 0.55);
+  color: #ffffff;
+  background: rgba(8, 145, 178, 0.7);
 }

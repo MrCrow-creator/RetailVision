@@ -28,6 +28,17 @@ export async function jsonRequest(
             "INVALID_IMAGE",
             "The AI service rejected the query image or input.",
           );
+        if (
+          typeof error.code === "string" &&
+          typeof error.message === "string" &&
+          [
+            "QUERY_EMBEDDING_BUSY",
+            "QUERY_EMBEDDING_UNAVAILABLE",
+            "QUERY_EMBEDDING_DISABLED",
+          ].includes(error.code)
+        ) {
+          throw new RetrievalError(response.status, error.code, error.message);
+        }
       }
       throw new RetrievalError(503, `${service}_UNAVAILABLE`, `${service} service is unavailable.`);
     }
