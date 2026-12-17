@@ -1,8 +1,10 @@
-# RetailVision
+# RetailVision — Retail Multimodal Knowledge Graph Intelligence Platform
 
-RetailVision is a college-scale but technically rigorous **Retail Multimodal Knowledge Intelligence Platform**. It is an implementation/adaptation inspired by the mKG-RAG paper, not a full paper reproduction.
+RetailVision is a multimodal AI-powered retail intelligence platform that explores the integration of computer vision, semantic retrieval, knowledge graphs, and Retrieval-Augmented Generation (RAG) to enable intelligent product discovery and contextual retail information retrieval.
 
-The target system identifies products from shelf imagery and combines semantic retrieval, knowledge-graph relationships, and exact retail records before an LLM produces a grounded explanation.
+Inspired by the mKG-RAG research approach, RetailVision adapts and implements a practical, modular architecture that combines visual and textual product retrieval with structured retail records and graph-based relationships. The platform is designed to identify products from visual or textual inputs, retrieve relevant product and operational information, establish contextual relationships, and provide evidence-grounded responses through an LLM.
+
+RetailVision is an independent, college-scale engineering implementation that explores how multimodal retrieval, knowledge representation, and grounded generative AI can be combined into a unified retail intelligence system.
 
 ## Current Scope
 
